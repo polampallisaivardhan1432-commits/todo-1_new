@@ -16,7 +16,15 @@ export const register = async (req: Request, res: Response) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = await UserModel.create({ username, email, password: hashedPassword });
 
-    return res.status(201).json({ message: "User registered successfully", userId: newUser._id });
+    const secret = process.env.JWT_SECRET || process.env.SECRET_KEY;
+    if (!secret) return res.status(500).json({ message: "JWT secret not set" });
+    const token = jwt.sign({ id: newUser._id, email: newUser.email }, secret, { expiresIn: "7d" });
+
+    return res.status(201).json({
+      message: "User registered successfully",
+      token,
+      user: { id: newUser._id, username: newUser.username, email: newUser.email }
+    });
   } catch (err) {
     return res.status(500).json({ message: "Server error", error: String(err) });
   }
@@ -38,8 +46,8 @@ export const login = async (req: Request, res: Response) => {
     const secret = process.env.JWT_SECRET || process.env.SECRET_KEY;
     if (!secret) return res.status(500).json({ message: "JWT secret not set" });
 
-    const token = jwt.sign({ id: user._id, email: user.email }, secret, { expiresIn: "1h" });
-    return res.json({ token, userId: user._id, username: user.username });
+    const token = jwt.sign({ id: user._id, email: user.email }, secret, { expiresIn: "7d" });
+    return res.json({ token, user: { id: user._id, username: user.username, email: user.email } });
   } catch (err) {
     return res.status(500).json({ message: "Server error", error: String(err) });
   }

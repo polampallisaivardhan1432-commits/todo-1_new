@@ -13,6 +13,7 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [token, setToken] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -23,6 +24,7 @@ export const AuthProvider = ({ children }) => {
     
     if (token && savedUser) {
       setUser(JSON.parse(savedUser));
+      setToken(token);
     }
     setLoading(false);
   }, []);
@@ -34,14 +36,15 @@ export const AuthProvider = ({ children }) => {
       setLoading(true);
       
       const response = await api.post('/auth/login', { email, password });
-      const { token, userId, username } = response.data;
+      const { token, user } = response.data;
       
       // Store token and user info
       localStorage.setItem('token', token);
-      const userData = { userId, username, email };
+      const userData = user || { userId: user?.id || user?.userId, username: user?.username, email: user?.email };
       localStorage.setItem('user', JSON.stringify(userData));
       
       setUser(userData);
+      setToken(token);
       return { success: true };
     } catch (err) {
       const errorMessage = err.response?.data?.message || 'Login failed';
@@ -74,6 +77,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
+    setToken('');
     setError('');
   };
 
@@ -84,7 +88,8 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
-    setError
+    setError,
+    token
   };
 
   return (

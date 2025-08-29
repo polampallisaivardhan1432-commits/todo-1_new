@@ -5,6 +5,7 @@ const baseURL = (import.meta.env && import.meta.env.VITE_API_BASE) ? import.meta
 
 const api = axios.create({
   baseURL,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 });
 

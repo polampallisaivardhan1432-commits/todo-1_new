@@ -1,15 +1,17 @@
 // Handlers for CRUD
-import type { Request, Response } from "express";
+import type { Response } from "express";
 import { TodoModel } from "../models/todo.model.js";
+import type { AuthRequest } from "../middleware/auth.middleware.js";
 
 // Create
-export async function createTodo(req: Request, res: Response) {
+export async function createTodo(req: AuthRequest, res: Response) {
   try {
+    if (!req.user) return res.status(401).json({ error: "unauthorized" });
     const { title, completed } = req.body;
     if (!title || typeof title !== "string") {
       return res.status(400).json({ error: "title must be a non-empty string" });
     }
-    const todo = await TodoModel.create({ title, completed });
+    const todo = await TodoModel.create({ title, completed, user: req.user.id });
     return res.status(201).json(todo);
   } catch (err) {
     return res.status(500).json({ error: "server error", detail: String(err) });
@@ -17,9 +19,10 @@ export async function createTodo(req: Request, res: Response) {
 }
 
 // Read all
-export async function getTodos(_req: Request, res: Response) {
+export async function getTodos(req: AuthRequest, res: Response) {
   try {
-    const todos = await TodoModel.find().sort({ createdAt: -1 });
+    if (!req.user) return res.status(401).json({ error: "unauthorized" });
+    const todos = await TodoModel.find({ user: req.user.id }).sort({ createdAt: -1 });
     return res.json(todos);
   } catch (err) {
     return res.status(500).json({ error: "server error", detail: String(err) });
@@ -27,9 +30,10 @@ export async function getTodos(_req: Request, res: Response) {
 }
 
 // Read one
-export async function getTodoById(req: Request, res: Response) {
+export async function getTodoById(req: AuthRequest, res: Response) {
   try {
-    const todo = await TodoModel.findById(req.params.id);
+    if (!req.user) return res.status(401).json({ error: "unauthorized" });
+    const todo = await TodoModel.findOne({ _id: req.params.id, user: req.user.id });
     if (!todo) return res.status(404).json({ error: "todo not found" });
     return res.json(todo);
   } catch {
@@ -38,12 +42,16 @@ export async function getTodoById(req: Request, res: Response) {
 }
 
 // Update by id
-export async function updateTodo(req: Request, res: Response) {
+export async function updateTodo(req: AuthRequest, res: Response) {
   try {
+    if (!req.user) return res.status(401).json({ error: "unauthorized" });
     const { title, completed } = req.body;
-    const todo = await TodoModel.findByIdAndUpdate(
-      req.params.id,
-      { $set: { ...(title !== undefined ? { title } : {}), ...(completed !== undefined ? { completed } : {}) } },
+    const update: Record<string, unknown> = {};
+    if (title !== undefined) update.title = title;
+    if (completed !== undefined) update.completed = completed;
+    const todo = await TodoModel.findOneAndUpdate(
+      { _id: req.params.id, user: req.user.id },
+      { $set: update },
       { new: true, runValidators: true }
     );
     if (!todo) return res.status(404).json({ error: "todo not found" });
@@ -54,9 +62,10 @@ export async function updateTodo(req: Request, res: Response) {
 }
 
 // Delete by id
-export async function deleteTodo(req: Request, res: Response) {
+export async function deleteTodo(req: AuthRequest, res: Response) {
   try {
-    const todo = await TodoModel.findByIdAndDelete(req.params.id);
+    if (!req.user) return res.status(401).json({ error: "unauthorized" });
+    const todo = await TodoModel.findOneAndDelete({ _id: req.params.id, user: req.user.id });
     if (!todo) return res.status(404).json({ error: "todo not found" });
     return res.json({ message: "deleted", id: todo._id });
   } catch {

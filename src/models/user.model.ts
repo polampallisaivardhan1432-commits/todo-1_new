@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
-import * as validator from "validator";
+import validator from "validator";
 export interface User extends Document {
   username: string;
   email: string;
@@ -8,10 +8,11 @@ export interface User extends Document {
 
 const userSchema = new Schema<User>(
   {
-    username: { type: String, required: true, unique: true },
+    username: { type: String, required: true, unique: true, trim: true },
     email: { type: String,
        required: true,
         unique: true,
+        lowercase: true,
         validate: [validator.isEmail, 'Invalid email'], // instead we can use: match: /.+@.+\..+/ 
       },
 
